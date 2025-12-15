@@ -1,0 +1,262 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Check, Trophy, Wallet, RefreshCw, TrendingUp, PiggyBank } from 'lucide-react';
+import confetti from 'canvas-confetti';
+
+const App = () => {
+  // Estado para armazenar os dias marcados (array de booleanos ou índices)
+  const [completedDays, setCompletedDays] = useState({});
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+  // Configuração do desafio
+  const TOTAL_DAYS = 140;
+  const TARGET_AMOUNT = 5000;
+
+  // Gera o plano de economia baseado na lógica do usuário:
+  // 1 até 71 (subida) e depois descida até 1.
+  // Cálculo Matemático para R$ 5000 em 140 dias:
+  // Subida: 1 a 71 = 71 dias. Soma = 2556.
+  // Descida completa (70 a 1) = 70 dias. Soma = 2485.
+  // Total Parcial = 141 dias e R$ 5041.
+  // Ajuste: Para chegar a 140 dias e R$ 5000, precisamos remover 1 dia com valor de R$ 41 na descida.
+  // Resultado: 1..71 (sobe), 70..42, 40..1 (desce pulando o 41).
+  const savingsPlan = useMemo(() => {
+    const plan = [];
+    
+    // Parte 1: Subida (Dia 1 ao 71)
+    for (let i = 1; i <= 71; i++) {
+      plan.push(i);
+    }
+
+    // Parte 2: Descida (Dia 72 ao 140)
+    // Começa do 70 e vai até 1, pulando o número 41 para ajustar a soma exata.
+    for (let i = 70; i >= 1; i--) {
+      if (i !== 41) {
+        plan.push(i);
+      }
+    }
+
+    return plan;
+  }, []);
+
+  // Carregar dados do localStorage na inicialização
+  useEffect(() => {
+    const savedData = localStorage.getItem('savingsChallengeData');
+    if (savedData) {
+      setCompletedDays(JSON.parse(savedData));
+    }
+  }, []);
+
+  // Salvar dados sempre que mudarem
+  useEffect(() => {
+    localStorage.setItem('savingsChallengeData', JSON.stringify(completedDays));
+  }, [completedDays]);
+
+  // Calcular totais
+  const totalSaved = Object.keys(completedDays).reduce((acc, dayIndex) => {
+    if (completedDays[dayIndex]) {
+      return acc + savingsPlan[parseInt(dayIndex)];
+    }
+    return acc;
+  }, 0);
+
+  const daysCompletedCount = Object.keys(completedDays).filter(k => completedDays[k]).length;
+  const progressPercentage = (totalSaved / TARGET_AMOUNT) * 100;
+
+  // Manipular clique no dia
+  const toggleDay = (index) => {
+    const isCompleting = !completedDays[index];
+    
+    setCompletedDays(prev => ({
+      ...prev,
+      [index]: isCompleting
+    }));
+
+    if (isCompleting) {
+      // Efeito de confete simples
+      confetti({
+        particleCount: 50,
+        spread: 60,
+        origin: { y: 0.7 },
+        colors: ['#10B981', '#34D399', '#FBBF24']
+      });
+
+      // Se completou tudo
+      if (daysCompletedCount + 1 === TOTAL_DAYS) {
+        setTimeout(() => {
+          confetti({
+            particleCount: 500,
+            spread: 100,
+            origin: { y: 0.5 }
+          });
+        }, 500);
+      }
+    }
+  };
+
+  const handleReset = () => {
+    setCompletedDays({});
+    setShowResetConfirm(false);
+    localStorage.removeItem('savingsChallengeData');
+  };
+
+  const formatCurrency = (value) => {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-emerald-200">
+      
+      {/* Cabeçalho Fixo (Sticky Header) */}
+      <div className="sticky top-0 z-10 bg-white shadow-md border-b border-slate-200">
+        <div className="max-w-4xl mx-auto px-4 py-4">
+          <div className="flex justify-between items-center mb-2">
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-emerald-800 flex items-center gap-2">
+                <PiggyBank className="w-6 h-6 md:w-8 md:h-8" />
+                Desafio 5k
+              </h1>
+              <p className="text-xs md:text-sm text-slate-500">140 Dias de Foco</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-slate-500">Total Guardado</p>
+              <p className="text-xl md:text-3xl font-extrabold text-emerald-600">
+                {formatCurrency(totalSaved)}
+              </p>
+            </div>
+          </div>
+
+          {/* Barra de Progresso */}
+          <div className="relative h-4 w-full bg-slate-100 rounded-full overflow-hidden">
+            <div 
+              className="absolute top-0 left-0 h-full bg-emerald-500 transition-all duration-500 ease-out"
+              style={{ width: `${Math.min(progressPercentage, 100)}%` }}
+            ></div>
+          </div>
+          <div className="flex justify-between mt-1 text-xs font-medium text-slate-400">
+            <span>R$ 0,00</span>
+            <span>Meta: {formatCurrency(TARGET_AMOUNT)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Conteúdo Principal */}
+      <main className="max-w-4xl mx-auto px-4 py-8">
+        
+        {/* Estatísticas Rápidas */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center">
+            <Trophy className="w-6 h-6 text-yellow-500 mb-2" />
+            <span className="text-2xl font-bold text-slate-700">{daysCompletedCount}</span>
+            <span className="text-xs text-slate-500">Dias Pagos</span>
+          </div>
+          <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center">
+            <Wallet className="w-6 h-6 text-blue-500 mb-2" />
+            <span className="text-2xl font-bold text-slate-700">{TOTAL_DAYS - daysCompletedCount}</span>
+            <span className="text-xs text-slate-500">Dias Restantes</span>
+          </div>
+          <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center col-span-2 md:col-span-2">
+            <TrendingUp className="w-6 h-6 text-purple-500 mb-2" />
+            <span className="text-xl font-bold text-slate-700">
+              {formatCurrency(TARGET_AMOUNT - totalSaved)}
+            </span>
+            <span className="text-xs text-slate-500">Falta para a meta</span>
+          </div>
+        </div>
+
+        {/* Grid de Dias */}
+        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-3 mb-12">
+          {savingsPlan.map((amount, index) => {
+            const dayNumber = index + 1;
+            const isCompleted = !!completedDays[index];
+            
+            // Determinar estilo do card
+            let cardStyle = "bg-white border-slate-200 hover:border-emerald-300 hover:shadow-md";
+            let textStyle = "text-slate-600";
+            let amountStyle = "text-emerald-600";
+            let icon = null;
+
+            if (isCompleted) {
+              cardStyle = "bg-emerald-500 border-emerald-600 shadow-inner transform scale-95 opacity-90";
+              textStyle = "text-emerald-100";
+              amountStyle = "text-white";
+              icon = <Check className="w-6 h-6 text-white absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-30" />;
+            }
+
+            // Destaque para o pico (Dia 71)
+            const isPeak = dayNumber === 71;
+            const borderClass = isPeak && !isCompleted ? "border-amber-400 ring-2 ring-amber-100" : "border";
+
+            return (
+              <button
+                key={index}
+                onClick={() => toggleDay(index)}
+                className={`relative p-3 rounded-xl flex flex-col items-center justify-center transition-all duration-200 min-h-[90px] ${borderClass} ${cardStyle}`}
+              >
+                <span className={`text-xs font-semibold mb-1 ${textStyle}`}>Dia {dayNumber}</span>
+                <span className={`text-lg font-bold ${amountStyle}`}>R$ {amount}</span>
+                {icon}
+                {isCompleted && <div className="absolute inset-0 bg-black bg-opacity-5 rounded-xl" />}
+                
+                {/* Indicador visual de subida/descida */}
+                {!isCompleted && (
+                   <span className="absolute bottom-1 right-2 text-[10px] text-slate-300">
+                     {index < 71 ? '↑' : (index === 71 ? '★' : '↓')}
+                   </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Área de Reset */}
+        <div className="text-center pt-8 border-t border-slate-200">
+          {!showResetConfirm ? (
+            <button 
+              onClick={() => setShowResetConfirm(true)}
+              className="text-slate-400 hover:text-red-500 text-sm flex items-center justify-center gap-2 mx-auto transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" /> Reiniciar Progresso
+            </button>
+          ) : (
+            <div className="bg-red-50 p-4 rounded-lg inline-block animate-fade-in">
+              <p className="text-red-800 text-sm mb-3 font-medium">Tem certeza? Isso apagará todo o histórico.</p>
+              <div className="flex gap-3 justify-center">
+                <button 
+                  onClick={() => setShowResetConfirm(false)}
+                  className="px-4 py-2 bg-white text-slate-600 text-sm rounded-md border border-slate-200 hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  onClick={handleReset}
+                  className="px-4 py-2 bg-red-500 text-white text-sm rounded-md hover:bg-red-600 shadow-sm"
+                >
+                  Sim, Reiniciar
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+      </main>
+      
+      {/* Footer simples */}
+      <footer className="py-6 text-center text-slate-400 text-xs">
+        <p>Ajuste matemático: Para atingir exatos R$ 5.000,00 em 140 dias começando e terminando em R$ 1,00, a sequência pula o valor de R$ 41,00 na descida.</p>
+      </footer>
+
+      {/* Estilos Globais para animação simples */}
+      <style>{`
+        @keyframes fade-in {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out forwards;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;
